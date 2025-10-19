@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Собери печь — прототип (этапы 1–4)</title>
+<style>
+  :root{
+    --bg:#e3c49b;--ink:#3a1f0f;--line:#6a3415;--panel:#b46c35;--panel2:#d8b47b;--brick:#c75b2a;--accent:#d87f44;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--ink);overflow:auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--panel2);border-bottom:3px solid #9a6133}
+  header .title{font-size:22px;font-weight:700}
+  header .stage{font-size:18px;opacity:.9}
+  #game{display:flex;flex-direction:column;min-height:calc(100vh - 60px)}
+  #stove-area{position:relative;flex:1;min-height:480px;border-right:0;background:#e8cda5;overflow:hidden}
+  /* гарантируем порядок слоёв */
+  #stove-area .izba{z-index:0}
+  #stove-area .outline, #stove-area .u-mouth, #stove-area .chimney{z-index:1}
+  #stove-area .slot, #stove-area .brick, #stove-area .archPiece, #stove-area .damper, #stove-area .pipe{z-index:2}
+  #heatLayer{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}
+  #airLayer{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}
+  /* гарантируем порядок слоёв */
+  #stove-area .izba{z-index:0}
+  #stove-area .outline, #stove-area .u-mouth, #stove-area .chimney{z-index:1}
+  #stove-area .slot, #stove-area .brick, #stove-area .archPiece, #stove-area .damper, #stove-area .pipe{z-index:2}
+  #heatLayer{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0}
+  #airLayer{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0}
+  #tooldock{display:flex;gap:14px;align-items:center;justify-content:center;padding:12px;min-height:84px;background:rgba(120,70,20,.92);border-top:3px solid #5c2a0f;overflow-x:auto;position:relative;z-index:20}
+#tooldock .tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:120px;height:56px;background:var(--brick);border:3px solid #2f1609;box-shadow:0 2px 0 rgba(0,0,0,.25);border-radius:10px;color:#fff;font-weight:800;font-size:16px;text-transform:uppercase;cursor:grab}
+#tooldock .tool.round{border-radius:22px 22px 10px 10px;height:56px;position:relative}
+#tooldock .tool.small{min-width:90px;height:44px}
+#invbar{display:flex;gap:16px;justify-content:center;align-items:center;padding:8px 12px;background:rgba(0,0,0,.15);color:#fff;border-top:2px solid rgba(255,255,255,.45);font-weight:700}
+#invbar .inv{display:flex;gap:6px;align-items:center}
+.stageOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:200}
+.stageOverlay .box{background:#fff8ea;color:#3a1f0f;border:3px solid #8a5a2f;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:24px 28px;max-width:520px;text-align:center}
+.stageOverlay h3{margin:0 0 10px 0;font-size:24px}
+.stageOverlay p{margin:0 0 16px 0;font-size:16px}
+.stageOverlay .btn{font-size:18px;padding:12px 18px} 
+#tooldock .tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:120px;height:56px;background:var(--brick);border:3px solid #2f1609;box-shadow:0 2px 0 rgba(0,0,0,.25);border-radius:10px;color:#fff;font-weight:800;font-size:16px;text-transform:uppercase;cursor:grab}
+#tooldock .tool.round{border-radius:22px 22px 10px 10px;height:56px;position:relative}
+#tooldock .tool.small{min-width:90px;height:44px}
+#tooldock .tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:120px;height:56px;background:var(--brick);border:3px solid #2f1609;box-shadow:0 2px 0 rgba(0,0,0,.25);border-radius:10px;color:#fff;font-weight:800;font-size:16px;text-transform:uppercase;cursor:grab}
+#tooldock .tool.round{border-radius:22px 22px 10px 10px;height:56px;position:relative}
+#tooldock .tool.small{min-width:90px;height:44px}
+  #tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  #tools .label{width:100%;text-align:center;color:#fff;opacity:.9;margin-top:4px;font-size:14px}
+  .speech{background:#f4d8aa;border:2px solid var(--line);border-radius:10px;padding:12px 14px;width:100%;text-align:center}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:16px;cursor:pointer}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:8px}
+  .tool{display:flex;align-items:center;justify-content:center;width:84px;height:44px;background:var(--brick);border:3px solid #2f1609;box-shadow:0 2px 0 rgba(0,0,0,.25);border-radius:6px;cursor:grab;color:#fff;font-weight:700;font-size:12px}
+  .tool.round{border-radius:22px 22px 6px 6px;height:44px;position:relative}
+  .tool.small{width:60px;height:30px}
+  .tool.round{border-radius:22px 22px 6px 6px;height:44px;position:relative}
+.tool.round:before{content:"";position:absolute;inset:0;border-top-left-radius:22px;border-top-right-radius:22px}
+  .tool.small{width:60px;height:30px}
+  .slot{position:absolute;border:2px dashed rgba(58,31,15,.45);border-radius:4px;background:rgba(199,91,42,.15)}
+  .slot.filled{border-color:transparent;background:transparent}
+  .slot.filled{border-color:transparent}
+  .ghost{position:absolute;pointer-events:none;opacity:.25}
+  .brick{position:absolute;width:84px;height:44px;background:var(--brick);border:2px solid var(--line);border-radius:6px}
+.archPiece{position:absolute;background:var(--brick);border:2px solid var(--line);border-radius:24px 24px 6px 6px}
+.damper{position:absolute;width:64px;height:48px;background:#c2a786;border:2px solid #4c3a21;border-radius:6px;box-shadow:inset -6px -6px 0 rgba(0,0,0,.1)}
+.pipe{position:absolute;width:70px;height:46px;background:#f0dbc1;border:2px solid #3a2a1a;border-radius:6px}
+  .shake{animation:shake .3s linear}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  /* печь / изба фоны */
+  .izba{position:absolute;inset:0;background:radial-gradient(120% 120% at 0% 100%, #efdcbd 0, #ead0ab 40%, #e2c69f 70%, #d7b88e 100%)}
+  .floor{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(#a26b3f,#8f5e39)}
+  /* контур печи */
+  .outline{position:absolute;left:120px;bottom:120px;width:560px;height:420px;border:6px solid #3a2a1a;border-radius:8px;background:#f0dbc1}
+  .u-mouth{position:absolute;left:170px;bottom:160px;width:190px;height:120px;border:6px solid #3a2a1a;border-bottom-width:0;border-radius:190px 190px 0 0;background:#b38e6b}
+  .chimney{position:absolute;left:400px;bottom:330px;width:70px;height:180px;border:6px solid #3a2a1a;background:#f0dbc1;border-radius:6px}
+  /* дым при ошибке на этапе 2 */
+  .smoke{position:absolute;left:230px;bottom:260px;width:40px;height:40px;border-radius:50%;background:rgba(100,100,100,.35);filter:blur(1px);opacity:0;}
+  .smoke.show{animation:smoke 1.2s ease-out}
+  @keyframes smoke{0%{transform:translateY(0) scale(.9);opacity:.8}100%{transform:translateY(-120px) scale(1.3);opacity:0}}
+  /* панель этапов */
+  .steps{position:absolute;top:10px;left:12px;display:flex;gap:8px}
+  .chip{background:#f6e2bf;border:2px solid #97633b;border-radius:10px;padding:6px 10px;font-size:14px}
+  .chip.active{background:#ffd8a4}
+#draftHUD{position:absolute;top:12px;right:12px;padding:8px 12px;background:rgba(0,0,0,.25);color:#fff;border:2px solid rgba(255,255,255,.5);border-radius:8px;font-weight:700;z-index:5}
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">Собери печь</div>
+    <div class="stage" id="stageLabel">Этап 1: Фундамент</div>
+    <div class="row">
+      <button class="btn" id="btnPrev">Назад</button>
+      <button class="btn" id="btnHint">Подсказка</button>
+      <button class="btn" id="btnReset">Сбросить</button>
+      <button class="btn" id="btnNext" disabled>Далее</button>
+    </div>
+  </header>
+  <div id="game">
+    <div id="stove-area">
+      <div id="draftHUD">Тяга: —</div>
+      <div class="izba"></div>
+      <div class="outline"></div>
+      <div class="u-mouth"></div>
+      <div class="chimney"></div>
+      <canvas id="heatLayer"></canvas>
+      <canvas id="airLayer"></canvas>
+      <div class="steps">
+        <div class="chip active" id="chip1">1 Фундамент</div>
+        <div class="chip" id="chip2">2 Горнило и устье</div>
+        <div class="chip" id="chip3">3 Задвижка и дымоход</div>
+        <div class="chip" id="chip4">4 Тяга и тепловая карта</div>
+      </div>
+        <div class="chip" id="chip2">2 Горнило и устье</div>
+        <div class="chip" id="chip3">3 Задвижка и дымоход</div>
+      </div>
+        <div class="chip" id="chip2">2 Горнило и устье</div>
+      </div>
+      <!-- слоты под этапы будут добавляться скриптом -->
+      <div class="smoke" id="smoke"></div>
+    </div>
+
+    <div id="invbar"></div>
+    <div id="tooldock"></div>
+    <div class="stageOverlay" id="stageOverlay">
+      <div class="box">
+        <h3>Этап завершён 🎉</h3>
+        <p id="stageDoneText">Ты правильно собрал этот шаг. Готов идти дальше?</p>
+        <button class="btn" id="overlayNext">Далее →</button>
+      </div>
+    </div>
+      <div id="tools" class="row" style="flex-wrap:wrap;justify-content:center"></div>
+      <div class="row" style="margin-top:auto">
+        <small style="opacity:.8;color:#fbeadb">Поддерживаются мышь и сенсорное перетаскивание.</small>
+      </div>
+    </div>
+  </div>
+
+<script>
+/***** Вспомогательные *****/
+const stageLabel = document.getElementById('stageLabel');
+let tools = document.getElementById('tooldock'); if(!tools){ tools = document.createElement('div'); tools.id='tooldock'; document.getElementById('game').appendChild(tools); }
+const area = document.getElementById('stove-area');
+const speech = document.getElementById('speech');
+const nextBtn = document.getElementById('btnNext');
+const prevBtn = document.getElementById('btnPrev');
+const resetBtn = document.getElementById('btnReset');
+const hintBtn = document.getElementById('btnHint');
+const smoke = document.getElementById('smoke');
+
+let stage = 1; // 1: фундамент, 2: горнило/устье, 3: задвижка/дымоход, 4: проверка тяги
+let slots = [];
+let filled = 0;
+let heatCtx, airCtx, heatRAF = null; let heatOn=false; let typeMode='white'; let damperOpen=true;
+
+function clearStage(){
+  area.querySelectorAll('.slot,.brick,.ghost,.archPiece,.damper,.pipe').forEach(n=>n.remove());
+  tools.innerHTML='';
+  // сброс слотов и счётчиков для нового этапа
+  slots = [];
+  filled = 0;
+  nextBtn.disabled = true;
+  // слои тепла
+  const heat=document.getElementById('heatLayer'); const air=document.getElementById('airLayer');
+  heat.style.opacity=0; air.style.opacity=0; if(heatRAF){ cancelAnimationFrame(heatRAF); heatRAF=null; }
+}
+}{
+  // очистка визуальных элементов этапов
+  area.querySelectorAll('.slot,.brick,.ghost,.archPiece,.damper,.pipe').forEach(n=>n.remove());
+  tools.innerHTML='';
+  filled=0; nextBtn.disabled=true;
+  // скрыть слои тепла/воздуха
+  const heat = document.getElementById('heatLayer');
+  const air = document.getElementById('airLayer');
+  heat.style.opacity=0; air.style.opacity=0;
+  if(heatRAF){ cancelAnimationFrame(heatRAF); heatRAF=null; }
+}
+
+function makeTool(cls, type){
+  const t = document.createElement('div');
+  t.className = 'tool '+(cls||'');
+  t.draggable = true; t.dataset.type = type||'brick';
+  t.addEventListener('dragstart',e=>{
+    e.dataTransfer.setData('text/plain', t.dataset.type);
+  });
+  // touch drag
+  t.addEventListener('touchstart', startTouchDrag);
+  tools.appendChild(t);
+  return t;
+}
+
+function addSlot(x,y,w,h,type){
+  const s = document.createElement('div');
+  s.className = 'slot';
+  s.style.left = x+'px'; s.style.bottom = y+'px';
+  s.style.width = w+'px'; s.style.height = h+'px';
+  s.dataset.type = type || 'brick';
+  s.dataset.filled = '0';
+  area.appendChild(s); slots.push(s); return s;
+}
+
+function snapToSlot(mx,my,type){
+  // mx,my: координаты внутри area (offset)
+  for(const s of slots){
+    if(s.dataset.filled==='1') continue;
+    const r = s.getBoundingClientRect();
+    const ra = area.getBoundingClientRect();
+    const x = r.left - ra.left, y = r.top - ra.top; // from top
+    const inside = mx> x && mx < x + r.width && my> y && my < y + r.height;
+    if(inside && (type===s.dataset.type)) return s;
+  }
+  return null;
+}
+
+function placeInSlot(slot){
+  const type = slot.dataset.type;
+  let el;
+  if(type==='arch'){
+    el = document.createElement('div');
+    el.className='archPiece';
+    el.style.width = slot.style.width;
+    el.style.height = slot.style.height;
+  } else if(type==='damper'){
+    el = document.createElement('div'); el.className='damper';
+  } else if(type==='pipe'){
+    el = document.createElement('div'); el.className='pipe';
+  } else {
+    el = document.createElement('div'); el.className='brick';
+    el.style.width = slot.style.width; el.style.height = slot.style.height;
+  }
+  const bottom = parseFloat(slot.style.bottom);
+  const aRect = area.getBoundingClientRect();
+  const top = aRect.height - bottom - parseFloat(slot.style.height);
+  el.style.left = slot.style.left; el.style.top = top+'px';
+  area.appendChild(el);
+  slot.classList.add('filled'); slot.dataset.filled='1';
+
+  // удаляем один инструмент из нижней панели соответствующего типа
+  const btn = tools.querySelector('.tool[data-type="'+type+'"]');
+  if(btn) btn.remove();
+
+  filled++; if(filled===slots.length) stageComplete();
+} else if(type==='damper'){
+    el = document.createElement('div');
+    el.className='damper';
+  } else if(type==='pipe'){
+    el = document.createElement('div');
+    el.className='pipe';
+  } else {
+    el = document.createElement('div');
+    el.className='brick';
+    el.style.width = slot.style.width; el.style.height = slot.style.height;
+  }
+  const bottom = parseFloat(slot.style.bottom);
+  const aRect = area.getBoundingClientRect();
+  const top = aRect.height - bottom - parseFloat(slot.style.height);
+  el.style.left = slot.style.left; el.style.top = top+'px';
+  area.appendChild(el);
+  slot.classList.add('filled');
+  slot.dataset.filled='1';
+  filled++;
+  if(filled === slots.length) nextBtn.disabled=false;
+}
+
+function shake(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+
+// drag targets
+area.addEventListener('dragover',e=>e.preventDefault());
+area.addEventListener('drop', e=>{
+  e.preventDefault();
+  const type = e.dataTransfer.getData('text/plain');
+  const rect = area.getBoundingClientRect();
+  const mx = e.clientX - rect.left; const my = e.clientY - rect.top;
+  const slot = snapToSlot(mx,my,type);
+  if(slot){ placeInSlot(slot);} else { shake(area); if(stage===2){ showSmoke(); } }
+});
+
+// touch drag without HTML5 DnD
+let dragEl=null; let ghost=null;
+function startTouchDrag(ev){
+  dragEl = ev.currentTarget; ev.preventDefault();
+  ghost = dragEl.cloneNode(true); ghost.classList.add('ghost');
+  document.body.appendChild(ghost);
+  moveGhost(ev.touches[0]);
+  window.addEventListener('touchmove', onTouchMove, {passive:false});
+  window.addEventListener('touchend', onTouchEnd, {once:true});
+}
+function moveGhost(touch){ ghost.style.left = (touch.clientX-42)+'px'; ghost.style.top = (touch.clientY-22)+'px'; }
+function onTouchMove(ev){ ev.preventDefault(); moveGhost(ev.touches[0]); }
+function onTouchEnd(ev){
+  const touch = ev.changedTouches[0];
+  const rect = area.getBoundingClientRect();
+  const mx = touch.clientX - rect.left; const my = touch.clientY - rect.top;
+  const type = dragEl.dataset.type;
+  const slot = snapToSlot(mx,my,type);
+  if(slot){ placeInSlot(slot);} else { shake(area); if(stage===2){ showSmoke(); } }
+  ghost.remove(); dragEl=null; ghost=null;
+  window.removeEventListener('touchmove', onTouchMove);
+}
+
+function showSmoke(){ smoke.classList.remove('show'); void smoke.offsetWidth; smoke.classList.add('show'); }
+
+/***** Этапы *****/
+function loadStage1(){
+  clearStage(); stage=1; stageLabel.textContent='Этап 1: Фундамент';
+  document.getElementById('chip1').classList.add('active');
+  document.getElementById('chip2').classList.remove('active');
+  document.getElementById('chip3').classList.remove('active');
+  document.getElementById('chip4').classList.remove('active');
+  speech.textContent='Перетащи 6 кирпичей на подсвеченный нижний ряд.';
+  const baseY=130, startX=140, w=84, h=44, gap=6;
+  for(let i=0;i<6;i++) addSlot(startX + i*(w+gap), baseY, w, h, 'brick');
+  for(let i=0;i<6;i++){ const t=makeTool('', 'brick'); t.textContent='Кирпич'; }
+}
+
+function loadStage2(){
+  clearStage(); stage=2; stageLabel.textContent='Этап 2: Горнило и устье';
+  document.getElementById('chip1').classList.remove('active');
+  document.getElementById('chip2').classList.add('active');
+  document.getElementById('chip3').classList.remove('active');
+  document.getElementById('chip4').classList.remove('active');
+  speech.textContent='Собери арку устья: поставь опоры и замковый клин.';
+  addSlot(170, 210, 90, 36, 'brick');
+  addSlot(270, 210, 90, 36, 'brick');
+  addSlot(215, 250, 110, 42, 'arch');
+  const b1=makeTool('', 'brick'); b1.textContent='🧱 Кирпич';
+  const b2=makeTool('', 'brick'); b2.textContent='🧱 Кирпич';
+  const a=makeTool('round', 'arch'); a.textContent='⛏ Клин';
+  ensureBrickTools();
+}
+
+/* ---------- Этап 4: Тяга и тепловая карта ---------- */
+function loadStage4(){
+  clearStage(); stage=4; stageLabel.textContent='Этап 4: Тяга и тепловая карта';
+  document.getElementById('chip1').classList.remove('active');
+  document.getElementById('chip2').classList.remove('active');
+  document.getElementById('chip3').classList.remove('active');
+  document.getElementById('chip4').classList.add('active');
+  speech.textContent='Проверь тягу: открывай/закрывай задвижку и смотри, как меняется поток.';
+  // кнопки типов печи
+  const modes=[['white','По-белому'],['black','По-чёрному'],['dutch','Голландка'],['stove','Каменка'],['pot','Буржуйка']];
+  modes.forEach(([id,label])=>{
+    const b=document.createElement('button'); b.className='btn'; b.textContent=label; b.style.fontSize='14px';
+    b.addEventListener('click',()=>{ typeMode=id; startHeat(); updateDraftMeter(); });
+    tools.appendChild(b);
+  });
+  // переключатель задвижки
+  const damperBtn=document.createElement('button'); damperBtn.className='btn'; damperBtn.textContent='Задвижка: открыта';
+  damperBtn.addEventListener('click',()=>{ damperOpen=!damperOpen; damperBtn.textContent = 'Задвижка: '+(damperOpen?'открыта':'закрыта'); updateDraftMeter(); });
+  tools.appendChild(damperBtn);
+  // индикатор тяги
+  ensureDraftMeter(); updateDraftMeter();
+  nextBtn.disabled=false; startHeat();
+}
+
+function startHeat(){
+  const heat = document.getElementById('heatLayer');
+  const air = document.getElementById('airLayer');
+  // resize
+  heat.width = area.clientWidth; heat.height = area.clientHeight;
+  air.width = area.clientWidth; air.height = area.clientHeight;
+  heatCtx = heat.getContext('2d'); airCtx = air.getContext('2d');
+  heat.style.opacity=1; air.style.opacity=1;
+  let t=0; if(heatRAF){ cancelAnimationFrame(heatRAF); }
+  (function loop(){
+    t+=0.02; drawHeat(t); drawAir(t); heatRAF=requestAnimationFrame(loop);
+  })();
+}
+function drawHeat(t){
+  const ctx=heatCtx; const w=heatCtx.canvas.width; const h=heatCtx.canvas.height;
+  ctx.clearRect(0,0,w,h);
+  // общая тепловая «аура» от горнила
+  const cx=260, cy=h-220; // район устья
+  const grad=ctx.createRadialGradient(cx,cy,20, cx,cy,220);
+  grad.addColorStop(0,'rgba(255,80,0,0.6)');
+  grad.addColorStop(0.4,'rgba(255,150,0,0.35)');
+  grad.addColorStop(1,'rgba(255,200,100,0)');
+  ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(cx,cy,240,0,Math.PI*2); ctx.fill();
+  // лёгкие пульсации
+  ctx.globalAlpha=0.2+0.1*Math.sin(t*2);
+  ctx.fillStyle='rgba(255,120,0,0.5)'; ctx.beginPath(); ctx.arc(cx,cy,120+10*Math.sin(t*3),0,Math.PI*2); ctx.fill();
+  ctx.globalAlpha=1;
+  // различия режимов: добавим тёплый след по трубе/колпаку
+  ctx.fillStyle='rgba(255,120,0,0.35)';
+  if(typeMode==='white' || typeMode==='dutch'){
+    ctx.fillRect(400, h-250, 60, 150); // труба
+  }
+  if(typeMode==='black'){
+    // больше жара в помещении (дым не уходит)
+    const g2=ctx.createRadialGradient(240,h-180,10, 240,h-180,260);
+    g2.addColorStop(0,'rgba(255,80,0,0.4)'); g2.addColorStop(1,'rgba(255,180,80,0)');
+    ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(240,h-180,260,0,Math.PI*2); ctx.fill();
+  }
+}
+function drawAir(t){
+  const ctx=airCtx; const w=ctx.canvas.width; const h=ctx.canvas.height; ctx.clearRect(0,0,w,h);
+  // дым при закрытой задвижке: вспухает у устья
+  if(!damperOpen){
+    ctx.fillStyle='rgba(120,120,120,0.5)';
+    for(let i=0;i<3;i++){
+      const y=h-220 - i*30 - (t*25%30);
+      ctx.beginPath(); ctx.arc(240 + Math.sin(t*2+i)*10, y, 12, 0, Math.PI*2); ctx.fill();
+    }
+    return; // стрелок нет
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.7)'; ctx.lineWidth=2;
+  for(let i=0;i<4;i++){
+    const y=h-240 - i*30 - (t*30%30);
+    ctx.beginPath(); ctx.moveTo(430,y+10); ctx.lineTo(430,y); ctx.lineTo(440,y+5); ctx.moveTo(430,y); ctx.lineTo(420,y+5); ctx.stroke();
+  }
+}
+  }
+}
+
+/***** Навигация *****/
+nextBtn.addEventListener('click',()=>{
+  if(stage===1) loadStage2();
+  else if(stage===2) loadStage3();
+  else if(stage===3) loadStage4();
+  else if(stage===4){ alert('Финал: визуализация завершена.'); }
+});
+  else if(stage===2) loadStage3();
+  else if(stage===3){
+    alert('Печь собрана! Тяга работает, можно перейти к экрану тепловой карты.');
+  }
+}); });
+prevBtn.addEventListener('click',()=>{
+  if(stage===2) loadStage1();
+  else if(stage===3) loadStage2();
+  else if(stage===4) loadStage3();
+});
+  else if(stage===3) loadStage2();
+}); });
+resetBtn.addEventListener('click',()=>{ stage===1?loadStage1():loadStage2(); });
+
+hintBtn.addEventListener('click',()=>{
+  if(stage===1){ alert('Подсказка: выложи 6 кирпичей сплошным нижним рядом.'); }
+  else if(stage===2){ alert('Подсказка: две опоры по бокам проёма, сверху — замковый клин (закруглённый).'); }
+  else { alert('Подсказка: поставь прямоугольную задвижку над устьем и два сегмента трубы вертикально.'); }
+}); }
+  else { alert('Подсказка: две опоры по бокам проёма, сверху — арочный клин. Если промахнёшься, печь начнёт дымить!'); }
+});
+
+// init with fail-safe
+try { loadStage1(); ensureBrickTools(); }
+catch(err){
+  console.error('Init error', err);
+  const overlay=document.createElement('div');
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;z-index:9999;font:18px/1.4 Georgia,serif;text-align:center;padding:20px';
+  overlay.innerHTML='Произошла ошибка инициализации.<br>Перезагрузите страницу. Если проблема повторяется, сообщите разработчику.';
+  document.body.appendChild(overlay);
+}
+function ensureDraftMeter(){ const hud=document.getElementById('draftHUD'); if(!hud) return; hud.style.display='block'; }
+function updateDraftMeter(){ const hud=document.getElementById('draftHUD'); if(!hud) return; const mode=typeMode; let score= damperOpen? (mode==='black'?0.3:1.0) : 0.0; let text = score===0? 'нет' : (score<0.6? 'слабая' : 'норма'); hud.textContent = 'Тяга: '+text; }
+function ensureBrickTools(){
+  // страховка: если по какой-то причине инструменты не создались, создай их заново
+  const need = (stage===1?6:(stage===2?3:(stage===3?3:0)));
+  const count = tools.querySelectorAll('.tool').length;
+  if(count>=need) return;
+  if(stage===1){ for(let i=count;i<6;i++){ const t=makeTool('', 'brick'); t.textContent='🧱 Кирпич'; } }
+  if(stage===2){
+    if(count<2){ const t1=makeTool('', 'brick'); t1.textContent='🧱 Кирпич'; const t2=makeTool('', 'brick'); t2.textContent='🧱 Кирпич'; }
+    if(tools.querySelectorAll('.tool[data-type="arch"]').length===0){ const a=makeTool('round','arch'); a.textContent='⛏ Клин'; }
+  }
+  if(stage===3){
+    if(tools.querySelectorAll('.tool[data-type="damper"]').length===0){ const d=makeTool('', 'damper'); d.style.width='64px'; d.style.height='48px'; d.textContent='Задв.'; }
+    const pipes=tools.querySelectorAll('.tool[data-type="pipe"]').length; for(let i=pipes;i<2;i++){ const p=makeTool('', 'pipe'); p.textContent='Труба'; }
+  }
+}
+window.addEventListener('load', ensureBrickTools);
+window.addEventListener('resize', ensureBrickTools);
+function setInventory(items){
+  const bar = document.getElementById('invbar'); if(!bar) return;
+  bar.innerHTML = items.map(it=>`<div class="inv">${it.label}: <span data-inv="${it.type}">${it.count}</span></div>`).join('');
+}
+function decInventory(type){
+  const span = document.querySelector(`[data-inv="${type}"]`); if(!span) return;
+  let v = parseInt(span.textContent||'0',10); v = Math.max(0, v-1); span.textContent = v;
+}
+function stageComplete(){
+  const ov = document.getElementById('stageOverlay');
+  if(ov){ ov.style.display='flex'; }
+  else { nextBtn.disabled=false; nextBtn.style.visibility='visible'; }
+}
+function hideOverlay(){ const ov=document.getElementById('stageOverlay'); if(ov) ov.style.display='none'; }
+
+// перехватываем удаление инструмента: обновляем счётчик
+const _oldPlace = placeInSlot;
+placeInSlot = function(slot){
+  const type = slot.dataset.type; _oldPlace(slot); decInventory(type);
+}
+
+// кнопка «Далее» внутри оверлея
+(function(){ const btn=document.getElementById('overlayNext'); if(!btn) return; btn.addEventListener('click',()=>{ hideOverlay(); if(stage===1) loadStage2(); else if(stage===2) loadStage3(); else if(stage===3) loadStage4(); }); })();
+</script>
+</body>
+</html>
